@@ -1,0 +1,200 @@
+// backend/prisma/schema.prisma
+
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "library"
+}
+
+datasource db {
+  provider = "postgresql"
+  // Note: Following Prisma 7+ structure, database URL is not hardcoded here.
+  // It is managed via prisma.config.ts and environment variables.
+}
+
+model Admin {
+  id        String   @id @default(uuid())
+  username  String   @unique
+  password  String
+  name      String?
+  role      Role     @default(ADMIN)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messagesSent Message[]
+}
+
+enum Role {
+  SUPERADMIN
+  ADMIN
+  STUDENT
+}
+
+model Course {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  price       Float
+  imageUrl    String?
+  videoUrl    String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  leads       Lead[]
+  enrollments Enrollment[]
+  groups      Group[]
+}
+
+model Lead {
+  id        String     @id @default(uuid())
+  name      String
+  phone     String
+  courseId  String?
+  status    LeadStatus @default(NEW)
+  note      String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  course   Course?   @relation(fields: [courseId], references: [id])
+  messages Message[]
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  ACCEPTED
+  REJECTED
+}
+
+model Student {
+  id        String        @id @default(uuid())
+  name      String
+  phone     String        @unique
+  username  String        @unique
+  password  String
+  role      Role          @default(STUDENT)
+  status    StudentStatus @default(ACTIVE)
+  balance   Float         @default(0)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  enrollments Enrollment[]
+  messages    Message[]
+  submissions Submission[]
+}
+
+model Enrollment {
+  id        String           @id @default(uuid())
+  studentId String
+  courseId  String
+  status    EnrollmentStatus @default(PENDING)
+  groupId   String?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  student Student @relation(fields: [studentId], references: [id])
+  course  Course  @relation(fields: [courseId], references: [id])
+  group   Group?  @relation(fields: [groupId], references: [id])
+
+  @@unique([studentId, courseId])
+}
+
+enum EnrollmentStatus {
+  PENDING
+  TRIAL
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum StudentStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  DROPPED
+}
+
+model Group {
+  id         String   @id @default(uuid())
+  name       String
+  mentorName String?
+  courseId   String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  course      Course       @relation(fields: [courseId], references: [id])
+  assignments Assignment[]
+  enrollments Enrollment[]
+}
+
+model Assignment {
+  id          String    @id @default(uuid())
+  title       String
+  description String
+  deadline    DateTime?
+  groupId     String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  group       Group        @relation(fields: [groupId], references: [id])
+  submissions Submission[]
+}
+
+model Submission {
+  id           String           @id @default(uuid())
+  assignmentId String
+  studentId    String
+  textContent  String?
+  fileUrl      String?
+  status       SubmissionStatus @default(PENDING)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id])
+  student    Student    @relation(fields: [studentId], references: [id])
+}
+
+enum SubmissionStatus {
+  PENDING
+  REVIEWED
+  ACCEPTED
+  REJECTED
+}
+
+model Finance {
+  id          String      @id @default(uuid())
+  amount      Float
+  type        FinanceType
+  category    String
+  description String?
+  date        DateTime    @default(now())
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+enum FinanceType {
+  INCOME
+  EXPENSE
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  text      String
+  studentId String?
+  leadId    String?
+  adminId   String
+  createdAt DateTime @default(now())
+
+  student Student? @relation(fields: [studentId], references: [id])
+  lead    Lead?    @relation(fields: [leadId], references: [id])
+  admin   Admin    @relation(fields: [adminId], references: [id])
+}
+
+model News {
+  id        String   @id @default(uuid())
+  title     String
+  content   String
+  imageUrl  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
